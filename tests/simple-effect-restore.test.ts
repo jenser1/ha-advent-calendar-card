@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BLINK_MS,
@@ -10,12 +11,15 @@ import {
   runSimpleEffects,
   validateSimpleEffects,
 } from '../src/blocks/simple-effect';
+import { clearPendingLights } from '../src/blocks/light-restore';
 import type { AdventCalendarCardConfig } from '../src/types';
 import { mockHass, type MockHass } from './mock-hass';
 
 afterEach(() => {
   vi.useRealTimers();
   clearPendingVolumes();
+  clearPendingLights();
+  vi.restoreAllMocks();
 });
 
 const VARS = { tag: 3, person: 'Jens' };
@@ -206,6 +210,115 @@ describe('Lichteffekt mit Dauer', () => {
       validateSimpleEffects({ type: 'x', effect_light: { entity_id: 'light.a', duration: 'lang' as never } }),
     ).toThrow(/Sekunden/);
     expect(() => validateSimpleEffects({ type: 'x', effect_light: { entity_id: 'light.a', duration: 10 } })).not.toThrow();
+  });
+});
+
+describe('Lichteffekt: App wird vorher geschlossen', () => {
+  const EFFECT: AdventCalendarCardConfig = {
+    type: 'x',
+    effect_light: { entity_id: 'light.baum', mode: 'effect', effect: 'rainbow', duration: 25 },
+  };
+
+  function show(state: 'hidden' | 'visible') {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+
+  it('schaltet die Lampe sofort aus, und nur einmal', async () => {
+    vi.useFakeTimers();
+    const hass = home('off');
+    await runSimpleEffects(hass, EFFECT, VARS);
+    await vi.advanceTimersByTimeAsync(3000);
+    show('hidden');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(names(hass)).toEqual(['light.turn_on', 'light.turn_off']);
+    show('visible');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(names(hass)).toHaveLength(2);
+  });
+
+  it('gilt auch nach dem Blinken', async () => {
+    vi.useFakeTimers();
+    const hass = home('off');
+    await runSimpleEffects(hass, FLASH, VARS);
+    show('hidden');
+    expect(names(hass)).toEqual(['light.turn_on', 'light.turn_off']);
+  });
+
+  it('schaltet auch aus, wenn das Einschalten noch läuft', async () => {
+    vi.useFakeTimers();
+    const hass = home('off');
+    const call = hass.callService;
+    let confirm = () => {};
+    hass.callService = async (domain, service, ...rest) => {
+      await call(domain, service, ...rest);
+      if (service === 'turn_on') {
+        await new Promise<void>((resolve) => (confirm = resolve));
+      }
+    };
+    const done = runSimpleEffects(hass, EFFECT, VARS);
+    await vi.advanceTimersByTimeAsync(0);
+    show('hidden');
+    expect(names(hass)).toEqual(['light.turn_on', 'light.turn_off']);
+    confirm();
+    await done;
+    expect(names(hass)).toEqual(['light.turn_on', 'light.turn_off', 'light.turn_off']);
+  });
+
+  it('versucht es beim Zurückkehren noch einmal, wenn die Verbindung weg war', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const hass = home('off');
+    await runSimpleEffects(hass, EFFECT, VARS);
+    hass.failService = 'light.turn_off';
+    show('hidden');
+    await vi.advanceTimersByTimeAsync(0);
+    hass.failService = undefined;
+    show('visible');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(names(hass)).toEqual(['light.turn_on', 'light.turn_off', 'light.turn_off']);
+  });
+
+  it('schaltet nichts, wenn der Effekt gar nicht anging', async () => {
+    vi.useFakeTimers();
+    const hass = home('off');
+    hass.failService = 'light.turn_on';
+    expect(await runSimpleEffects(hass, EFFECT, VARS)).toHaveLength(1);
+    show('hidden');
+    expect(names(hass)).toEqual(['light.turn_on']);
+  });
+
+  const running = (secondsAgo: number) => ({
+    'light.baum': {
+      state: 'on',
+      attributes: { effect: 'rainbow', brightness: 200 },
+      last_changed: new Date(Date.now() - secondsAgo * 1000).toISOString(),
+    },
+  });
+
+  it('zweites Türchen während des Effekts: am Ende aus, wie vor dem ersten', async () => {
+    vi.useFakeTimers();
+    const hass = home('off');
+    await runSimpleEffects(hass, EFFECT, VARS);
+    await vi.advanceTimersByTimeAsync(10_000);
+    hass.states = running(60);
+    await runSimpleEffects(hass, EFFECT, VARS);
+    await vi.advanceTimersByTimeAsync(24_000);
+    expect(names(hass)).toEqual(['light.turn_on', 'light.turn_on']);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(names(hass)).toEqual(['light.turn_on', 'light.turn_on', 'light.turn_off']);
+  });
+
+  it.each([
+    [10, 'light.turn_off'],
+    [600, 'light.turn_on'],
+  ])('Effekt läuft seit %i s auf einem anderen Gerät: danach %s', async (seconds, expected) => {
+    vi.useFakeTimers();
+    const hass = home('on');
+    hass.states = running(seconds);
+    await runSimpleEffects(hass, EFFECT, VARS);
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(names(hass)).toEqual(['light.turn_on', expected]);
   });
 });
 

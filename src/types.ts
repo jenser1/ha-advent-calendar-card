@@ -12,7 +12,7 @@ export interface HomeAssistant {
   };
   language: string;
   /** Zustände aller Entitäten, Schlüssel ist die entity_id. */
-  states?: Record<string, { state: string; attributes?: Record<string, unknown> }>;
+  states?: Record<string, { state: string; attributes?: Record<string, unknown>; last_changed?: string }>;
   /** Verfügbare Dienste: domain → service → Beschreibung. */
   services?: Record<string, Record<string, unknown>>;
   /** darkMode: HA zeigt gerade das dunkle Design. */

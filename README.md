@@ -121,6 +121,8 @@ effect_music:
   media_type: audio/mpeg    # Art des Mediums, Standard: music
 ```
 
+Das Zurückstellen der Lampe übernimmt das Gerät, auf dem das Türchen geöffnet wurde. Schließt du die App, sperrst das Handy oder wechselst den Tab, bevor `duration` um ist, stellt die Karte die Lampe deshalb sofort zurück. Verliert das Gerät genau dann die Verbindung oder wird die App hart beendet, kann die Lampe trotzdem an bleiben.
+
 Effekte laufen nur beim **ersten** Öffnen eines Türchens und nur mit dem, was du selbst eingestellt hast. Die Inhalte des Kalenders können in deinem Home Assistant nichts auslösen.
 
 ### Ausprobieren vor dem 1. Dezember

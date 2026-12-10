@@ -17,6 +17,7 @@ import {
   unlockBrowserMusic,
 } from './browser-music';
 import { runEffects, type EffectVariables } from './effect';
+import { runWithLightRestore } from './light-restore';
 
 /**
  * Einfache Effekte für den Editor: Licht (effect_light) und Musik (effect_music).
@@ -287,6 +288,23 @@ async function blinkByHand(
   return errors;
 }
 
+/**
+ * Läuft der Effekt der Karte gerade, weil jemand auf einem anderen Gerät eben ein Türchen geöffnet hat?
+ * Dann war die Lampe eigentlich aus und soll am Ende auch wieder ausgehen.
+ */
+function startedByOtherDevice(
+  before: { attributes?: Record<string, unknown>; last_changed?: string },
+  light: LightEffectConfig,
+): boolean {
+  const effect = before.attributes?.effect;
+  const age = Date.now() - Date.parse(before.last_changed ?? '');
+  return (
+    typeof effect === 'string' &&
+    effect.toLowerCase() === light.effect?.trim().toLowerCase() &&
+    age <= (light.duration ?? 0) * 1000
+  );
+}
+
 async function runLight(
   hass: HomeAssistant,
   light: LightEffectConfig | undefined,
@@ -302,38 +320,27 @@ async function runLight(
     return blinkByHand(hass, entityId, variables);
   }
   const before = hass.states?.[entityId];
+  const turnOn = () => runEffects(hass, call, variables);
+  const off: EffectCall = { action: 'light.turn_off', target: { entity_id: entityId }, data: {} };
+  if (flash) {
+    return before?.state === 'off'
+      ? runWithLightRestore(hass, entityId, off, variables, FLASH_RESTORE_MS, turnOn)
+      : turnOn();
+  }
   const duration = light.duration;
-  const errors = await runEffects(hass, call, variables);
-  if (!flash && typeof duration === 'number' && errors.length === 0) {
-    // Lichteffekt mit Dauer: danach wie vorher – aus bzw. mit alter Helligkeit, Farbe oder altem Effekt.
-    if (before?.state === 'off' || before?.state === 'on') {
-      const back: EffectCall =
-        before.state === 'off'
-          ? { action: 'light.turn_off', target: { entity_id: entityId }, data: {} }
-          : {
-              action: 'light.turn_on',
-              target: { entity_id: entityId },
-              data: restoreLightData(before.attributes, light.effect),
-            };
-      setTimeout(() => {
-        void runEffects(hass, back, variables).then((failed) => {
-          if (failed.length > 0) {
-            console.warn('[advent-calendar-card] Lampe nicht zurückgestellt:', failed);
-          }
-        });
-      }, duration * 1000);
-    }
-    return errors;
+  if (typeof duration !== 'number' || (before?.state !== 'off' && before?.state !== 'on')) {
+    return turnOn();
   }
-  const restore = flash && before?.state === 'off';
-  if (restore && errors.length === 0) {
-    setTimeout(() => {
-      hass.callService('light', 'turn_off', {}, { entity_id: entityId }, false).catch((err) =>
-        console.warn('[advent-calendar-card] Lampe nicht wieder ausgeschaltet:', err),
-      );
-    }, FLASH_RESTORE_MS);
-  }
-  return errors;
+  // Lichteffekt mit Dauer: danach wie vorher – aus bzw. mit alter Helligkeit, Farbe oder altem Effekt.
+  const back: EffectCall =
+    before.state === 'off' || startedByOtherDevice(before, light)
+      ? off
+      : {
+          action: 'light.turn_on',
+          target: { entity_id: entityId },
+          data: restoreLightData(before.attributes, light.effect),
+        };
+  return runWithLightRestore(hass, entityId, back, variables, duration * 1000, turnOn);
 }
 
 interface PendingVolume {
