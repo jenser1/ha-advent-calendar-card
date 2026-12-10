@@ -47,6 +47,8 @@ export interface AdventCalendarCardConfig {
   shuffle?: boolean;
   /** Kerzen neben dem Video an den Adventssonntagen (Standard: an). */
   advent_candles?: boolean;
+  /** Hinweis auf die Umfrage unter dem Kalender, nur Community-Edition (Standard: an). */
+  survey?: boolean;
   /** Text im Dialog, wenn für ein Türchen kein Inhalt eingetragen ist. */
   empty_text?: string;
   /**

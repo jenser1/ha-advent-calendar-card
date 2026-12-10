@@ -36,6 +36,7 @@ interface GeneralData {
   snow: boolean;
   shuffle: boolean;
   advent_candles: boolean;
+  survey: boolean;
   empty_text: string;
   content_source: ContentSource;
   json_path: string;
@@ -50,6 +51,7 @@ const LABELS: Record<string, string> = {
   snow: 'Schneefall',
   shuffle: 'Türchen mischen',
   advent_candles: 'Kerzen an den Adventssonntagen',
+  survey: 'Hinweis auf die Umfrage',
   empty_text: 'Text für leere Türchen',
   content_source: 'Inhaltsquelle',
   json_path: 'Pfad der Dateien',
@@ -62,6 +64,7 @@ const HELPERS: Record<string, string> = {
   theme: 'Gilt für alle, die im Tab „Personen“ kein eigenes Theme haben.',
   shuffle: 'Jede Person bekommt eine eigene, feste Reihenfolge.',
   advent_candles: 'Am 2., 3. und 4. Advent brennen neben dem Video so viele Kerzen wie am Adventskranz.',
+  survey: 'Kleine Zeile unter dem Kalender, vom 10. bis 24. Dezember 2026. Jede Person kann sie auch selbst schließen.',
   empty_text: `Leer lassen für „${DEFAULT_EMPTY_TEXT}“`,
   content_source:
     'JSON-Dateien halten die Inhalte aus der Dashboard-Konfiguration heraus. Personen, Themes und Einstellungen bleiben hier.',
@@ -111,6 +114,7 @@ export class AdventCalendarEditorGeneral extends LitElement {
       snow: config.snow ?? false,
       shuffle: config.shuffle ?? true,
       advent_candles: config.advent_candles ?? true,
+      survey: config.survey ?? true,
       empty_text: config.empty_text ?? '',
       content_source: config.content_source ?? 'yaml',
       json_path: this.pathDraft?.value ?? config.json_path ?? DEFAULT_JSON_PATH,
@@ -132,6 +136,7 @@ export class AdventCalendarEditorGeneral extends LitElement {
       { name: 'snow', selector: { boolean: {} } },
       { name: 'shuffle', selector: { boolean: {} } },
       { name: 'advent_candles', selector: { boolean: {} } },
+      ...(COMMUNITY_CALENDAR ? [{ name: 'survey', selector: { boolean: {} } }] : []),
       { name: 'empty_text', selector: { text: { multiline: true } } },
       ...(ownContent
         ? [{ name: 'content_source', selector: { select: { mode: 'dropdown', options: SOURCE_OPTIONS } } }]
@@ -158,6 +163,7 @@ export class AdventCalendarEditorGeneral extends LitElement {
     setOrDelete(next, 'snow', value.snow ? true : undefined);
     setOrDelete(next, 'shuffle', value.shuffle === false ? false : undefined);
     setOrDelete(next, 'advent_candles', value.advent_candles === false ? false : undefined);
+    setOrDelete(next, 'survey', value.survey === false ? false : undefined);
     setOrDelete(next, 'empty_text', value.empty_text?.trim() ? value.empty_text : undefined);
     this.applySource(next, value.content_source);
     this.applyPath(next, value.json_path);

@@ -65,6 +65,7 @@ snow: true
 | `snow`         | `true`/`false`           | `false`                      | Schneefall in der Karte                              |
 | `shuffle`      | `true`/`false`           | `true`                       | Türchen pro Person fest gemischt                     |
 | `advent_candles` | `true`/`false`         | `true`                       | Kerzen neben dem Video an den Adventssonntagen       |
+| `survey`       | `true`/`false`           | `true`                       | Hinweis auf die [Umfrage zu 2027](https://github.com/jenser1/ha-advent-calendar-card/discussions/1), vom 10. bis 24.12.2026 |
 | `empty_text`   | Text                     | „Heute ist das Türchen leer …“ | Text für Türchen ohne Inhalt                       |
 | `effect_light` | Licht                    | –                            | Lampe beim Öffnen (siehe Licht und Musik)            |
 | `effect_music` | Musik                    | –                            | Musik beim Öffnen (siehe Licht und Musik)            |

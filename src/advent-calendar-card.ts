@@ -70,6 +70,7 @@ import {
   type CalendarState,
 } from './storage';
 import './snow';
+import { isSurveyOpen } from './survey';
 import {
   colorMode,
   doorColor,
@@ -209,7 +210,7 @@ export class AdventCalendarCard extends LitElement {
       validateEffect(config.effect, 'effect');
     }
     validateSimpleEffects(config);
-    for (const option of ['snow', 'shuffle', 'advent_candles'] as const) {
+    for (const option of ['snow', 'shuffle', 'advent_candles', 'survey'] as const) {
       if (config[option] !== undefined && typeof config[option] !== 'boolean') {
         throw new Error(`„${option}“ muss true oder false sein.`);
       }
@@ -601,6 +602,9 @@ export class AdventCalendarCard extends LitElement {
         </div>
         ${calendar && isSeasonOver(year, today)
           ? html`<div class="stats">${openedCount(calendar)}/${DOOR_COUNT} geöffnet</div>`
+          : nothing}
+        ${COMMUNITY_CALENDAR && this.config.survey !== false && isSurveyOpen(today)
+          ? html`<advent-calendar-survey .hass=${this._hass}></advent-calendar-survey>`
           : nothing}
         <advent-calendar-dialog
           .open=${openDay !== undefined}
